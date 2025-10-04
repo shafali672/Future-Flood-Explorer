@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI Solutions Map — Interactive</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+<style>
+  :root{
+    --bg1:#0f2027; --bg2:#203a43; --bg3:#2c5364;
+    --neon1: #00ffe7; --neon2:#ff00e7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));
+    color:#fff;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  header{
+    padding:28px 20px;
+    text-align:center;
+  }
+  header h1{
+    font-family:Orbitron, sans-serif;
+    font-size:28px;
+    background: linear-gradient(90deg,var(--neon1),var(--neon2));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    margin-bottom:10px;
+  }
+  header p{ color:#cfe; opacity:0.9; margin-bottom:8px; }
+
+  .layout{
+    display:flex;
+    gap:20px;
+    padding:20px;
+    width:100%;
+    max-width:1200px;
+    margin:0 auto;
+    align-items:flex-start;
+  }
+
+  /* Left column: Map */
+  #map{
+    flex:1;
+    height:640px;
+    border-radius:12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+
+  /* Right column: Controls & Chart */
+  .controls{
+    width:360px;
+    max-height:640px;
+    overflow:auto;
+    background: rgba(0,0,0,0.18);
+    padding:16px;
+    border-radius:12px;
+    border:1px solid rgba(255,255,255,0.04);
+  }
+  .controls h2{ font-family:Orbitron, sans-serif; color:var(--neon1); margin-bottom:8px; }
+  .controls label{ display:block; font-size:0.9rem; margin:10px 0 6px; color:#e6f7f3; }
+  .controls input[type="range"]{ width:100%; }
+  .controls input[type="number"], .controls input[type="text"]{
+    width:100%; padding:8px; border-radius:8px; border: none; outline:none;
+    background: rgba(255,255,255,0.03); color:#fff;
+  }
+  .row{ display:flex; gap:8px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:10px;
+    background: linear-gradient(90deg,var(--neon2),var(--neon1));
+    color:#001; font-weight:700; cursor:pointer; border:none; margin-top:10px;
+  }
+  .muted{ color:#cfe; font-size:0.9rem; margin-top:8px; }
+
+  .score-pill{
+    display:inline-block; padding:8px 10px; border-radius:10px; margin-left:8px;
+    font-weight:700; color:#001;
+    background: linear-gradient(90deg,#7fffd4,#ffd1ff);
+  }
+
+  #suggestions{ margin-top:12px; background: rgba(0,0,0,0.22); padding:10px; border-radius:8px; }
+  .suggestion{ margin-bottom:10px; padding:8px; border-radius:8px; background: rgba(255,255,255,0.02); }
+
+  canvas{ width:100%!important; height:200px!important; }
+
+  footer{ text-align:center; padding:18px 10px; color:#bbb; margin-top:20px; }
+  @media(max-width:980px){
+    .layout{flex-direction:column;}
+    .controls{width:100%;}
+    #map{height:420px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI Solutions Map 🌐</h1>
+  <p>Locate yourself, estimate local vulnerability, and get AI-style solutions instantly (client-side prototype). For full automation we can wire a safe server + model later.</p>
+</header>
+
+<div class="layout">
+  <div id="map"></div>
+
+  <aside class="controls" aria-label="Controls">
+    <h2>Local Risk Panel</h2>
+
+    <label>Auto-locate (browser)</label>
+    <div class="row">
+      <button id="locateBtn" class="btn">Locate Me</button>
+      <button id="clearBtn" class="btn" style="background:rgba(255,255,255,0.06);color:#fff">Clear</button>
+    </div>
+    <div class="muted">If permission denied, enter values below manually.</div>
+
+    <label>Place name (optional)</label>
+    <input id="placeName" type="text" placeholder="e.g., My neighborhood">
+
+    <label>Latitude, Longitude</label>
+    <div class="row">
+      <input id="lat" type="number" step="any" placeholder="lat">
+      <input id="lon" type="number" step="any" placeholder="lon">
+    </div>
+
+    <label>Elevation (m)</label>
+    <input id="elev" type="number" value="10" min="0" />
+
+    <label>Recent rainfall (mm, last 72h)</label>
+    <input id="rain" type="number" value="50" min="0" />
+
+    <label>Drainage quality (1 = poor → 10 = excellent)</label>
+    <input id="drain" type="range" min="1" max="10" value="4" />
+
+    <label>Proximity to water (meters)</label>
+    <input id="proximity" type="number" value="200" min="0" />
+
+    <div style="margin-top:12px;">
+      <button id="calcBtn" class="btn">Calculate Vulnerability</button>
+      <span id="scoreDisplay" class="score-pill" style="display:none">Score</span>
+    </div>
+
+    <div id="suggestArea" style="margin-top:12px; display:none">
+      <h3 style="font-family:Orbitron, sans-serif; color:var(--neon1);">Suggested Solutions</h3>
+      <div id="suggestions"></div>
+      <button id="applyMarkers" class="btn">Place Suggested Markers</button>
+    </div>
+
+    <div style="margin-top:16px;">
+      <h3 style="font-family:Orbitron, sans-serif; color:var(--neon1);">Vulnerability Chart</h3>
+      <canvas id="vulnChart"></canvas>
+    </div>
+
+    <div style="margin-top:10px;">
+      <small class="muted">Tip: to improve accuracy later, allow the page to access DEM / rainfall APIs or connect local sensors; I can help wire that.</small>
+    </div>
+  </aside>
+</div>
+
+<footer>&copy; 2025 FutureTech Innovations</footer>
+
+<!-- Libraries -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+/* -----------------------
+   Map + UI initialization
+   ----------------------- */
+const map = L.map('map', { zoomControl: true }).setView([20,0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19, attribution:'© OpenStreetMap'
+}).addTo(map);
+
+let userMarker = null;
+let suggestionMarkers = [];
+
+/* Example existing AI solution markers (demo data) */
+const baseSolutions = [
+  {coords:[51.5074,-0.1278], title:"AI Dam — London"},
+  {coords:[35.6895,139.6917], title:"Flood Barrier — Tokyo"},
+  {coords:[40.7128,-74.0060], title:"Smart Sensors — NYC"},
+  {coords:[-33.8688,151.2093], title:"Predictive Barrier — Sydney"}
+];
+baseSolutions.forEach(s => L.marker(s.coords).addTo(map).bindPopup(s.title));
+
+/* Chart.js vulnerability chart (starts with example cities) */
+const ctx = document.getElementById('vulnChart').getContext('2d');
+const vulnData = {
+  labels: baseSolutions.map(s => s.title.replace(' —','')),
+  datasets: [{
+    label: 'Flood Vulnerability',
+    data: [30,45,50,35],
+    backgroundColor: 'rgba(0,255,231,0.6)'
+  }]
+};
+const vulnChart = new Chart(ctx, {
+  type:'bar',
+  data:vulnData,
+  options:{
+    responsive:true,
+    plugins:{legend:{display:false}},
+    scales:{ x:{ ticks:{ color:'#fff'}}, y:{ ticks:{ color:'#fff'}, suggestedMax:100 } }
+  }
+});
+
+/* -----------------------
+   Helper: vulnerability algorithm
+   - deterministic and explainable
+   - inputs: elevation (m), rainfall (mm), drainage(1-10), proximity (m)
+   - returns: score 0..100, higher = more vulnerable
+   ----------------------- */
+function computeVulnerability({elevation, rainfall, drainage, proximity}) {
+  // Normalise inputs to 0..1 ranges with reasonable caps
+  const elevNorm = Math.max(0, Math.min(1, 1 - (elevation / 50))); // low elevation => higher risk (50m cap)
+  const rainNorm = Math.max(0, Math.min(1, rainfall / 200)); // 200mm -> high
+  const drainNorm = Math.max(0, Math.min(1, 1 - (drainage - 1)/9)); // poor drainage => 1
+  const proxNorm = Math.max(0, Math.min(1, (500 - proximity) / 500)); // closer than 500m => higher
+
+  // Weights (explainable)
+  const w_elev = 0.30;
+  const w_rain = 0.30;
+  const w_drain = 0.25;
+  const w_prox = 0.15;
+
+  const score = (elevNorm*w_elev + rainNorm*w_rain + drainNorm*w_drain + proxNorm*w_prox) * 100;
+  return Math.round(score);
+}
+
+/* -----------------------
+   Mock AI Suggestion Engine (rule-based templates)
+   - Uses vulnerability score + inputs to generate suggestions
+   ----------------------- */
+function generateSuggestions(score, inputs) {
+  const suggestions = [];
+  // High-level categories
+  if (score >= 75) {
+    suggestions.push({
+      title: "Immediate Flood Barrier & Evac Plan",
+      desc: `Deploy temporary floating barriers in the most vulnerable channels and activate community evacuation & early-warning systems. Priority: immediate (score ${score}).`
+    });
+  }
+  if (inputs.proximity <= 200 || score >= 60) {
+    suggestions.push({
+      title: "Adaptive Floating Barriers",
+      desc: "Install adaptive floating barriers tied to AI sensors to raise automatically when river/coastal sensors detect threshold levels."
+    });
+  }
+  if (inputs.elevation <= 10 || score >= 50) {
+    suggestions.push({
+      title: "AI-Controlled Dams and Retention",
+      desc: "Coordinate remote dam gates and retention basins using predictive rainfall to reduce downstream peak flow."
+    });
+  }
+  if (inputs.drainage <= 4) {
+    suggestions.push({
+      title: "Drainage Upgrade & Smart Pumps",
+      desc: "Improve drainage lines, install smart pumps that are triggered by sensors to keep urban areas dry during peak rainfall."
+    });
+  }
+  if (inputs.rainfall >= 100) {
+    suggestions.push({
+      title: "Sensor Network & Predictive Alerts",
+      desc: "Deploy dense sensor networks (water level + rainfall) connected to an AI model for minute-by-minute predictions and alerts."
+    });
+  }
+  if (suggestions.length === 0) {
+    suggestions.push({
+      title: "Monitoring & Low-cost Measures",
+      desc: "Maintain sensors and community awareness, clear drains, and implement small setbacks from the waterline."
+    });
+  }
+  // Add helpful meta
+  suggestions.push({
+    title: "Next Step — Expert Review",
+    desc: "For engineering designs and costing, send collected site data (DEM, rainfall history, drainage maps) to engineering team or run a server-side AI model for optimized solutions."
+  });
+  return suggestions;
+}
+
+/* -----------------------
+   UI wiring
+   ----------------------- */
+const locateBtn = document.getElementById('locateBtn');
+const clearBtn = document.getElementById('clearBtn');
+const calcBtn = document.getElementById('calcBtn');
+const applyMarkersBtn = document.getElementById('applyMarkers');
+const suggestionsDiv = document.getElementById('suggestions');
+const suggestArea = document.getElementById('suggestArea');
+const scoreDisplay = document.getElementById('scoreDisplay');
+
+locateBtn.onclick = () => {
+  if (!navigator.geolocation) {
+    alert('Geolocation not supported by your browser.');
+    return;
+  }
+  locateBtn.textContent = 'Locating...';
+  navigator.geolocation.getCurrentPosition((pos) => {
+    locateBtn.textContent = 'Located ✔';
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    document.getElementById('lat').value = lat.toFixed(6);
+    document.getElementById('lon').value = lon.toFixed(6);
+    map.setView([lat,lon],13);
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([lat,lon], {icon: L.circleMarker([lat,lon])}).addTo(map).bindPopup('Your location').openPopup();
+  }, (err) => {
+    locateBtn.textContent = 'Locate Me';
+    alert('Location error: ' + err.message);
+  },{
+    enableHighAccuracy:true, timeout:10000
+  });
+};
+
+clearBtn.onclick = () => {
+  document.getElementById('lat').value='';
+  document.getElementById('lon').value='';
+  document.getElementById('elev').value=10;
+  document.getElementById('rain').value=50;
+  document.getElementById('drain').value=4;
+  document.getElementById('proximity').value=200;
+  suggestionsDiv.innerHTML='';
+  suggestArea.style.display='none';
+  scoreDisplay.style.display='none';
+  if (userMarker) { map.removeLayer(userMarker); userMarker=null; }
+  suggestionMarkers.forEach(m => map.removeLayer(m)); suggestionMarkers=[];
+};
+
+calcBtn.onclick = () => {
+  const lat = parseFloat(document.getElementById('lat').value);
+  const lon = parseFloat(document.getElementById('lon').value);
+  const elev = Number(document.getElementById('elev').value) || 0;
+  const rain = Number(document.getElementById('rain').value) || 0;
+  const drain = Number(document.getElementById('drain').value) || 5;
+  const proximity = Number(document.getElementById('proximity').value) || 500;
+
+  const inputs = { elevation: elev, rainfall: rain, drainage: drain, proximity };
+
+  const score = computeVulnerability(inputs);
+  scoreDisplay.style.display='inline-block';
+  scoreDisplay.textContent = `${score} / 100`;
+  // Color the pill
+  if (score < 35) scoreDisplay.style.background = 'linear-gradient(90deg,#7fffd4,#b8ffea)';
+  else if (score < 60) scoreDisplay.style.background = 'linear-gradient(90deg,#ffe08a,#ffd1ff)';
+  else scoreDisplay.style.background = 'linear-gradient(90deg,#ff8a8a,#ffd1ff)';
+
+  // Update chart (append user)
+  const label = (document.getElementById('placeName').value || `Local Site (${lat ? lat.toFixed(2):'unknown'})`);
+  vulnChart.data.labels.push(label);
+  vulnChart.data.datasets[0].data.push(score);
+  vulnChart.update();
+
+  // Place user marker (if coords provided)
+  if (!isNaN(lat) && !isNaN(lon)) {
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([lat,lon], {title:label}).addTo(map).bindPopup(`${label}<br>Vulnerability: ${score}/100`).openPopup();
+    map.setView([lat,lon], 13);
+  }
+
+  // Generate suggestions
+  const suggestions = generateSuggestions(score, inputs);
+  suggestionsDiv.innerHTML = '';
+  suggestions.forEach(s => {
+    const el = document.createElement('div');
+    el.className='suggestion';
+    el.innerHTML = `<strong>${s.title}</strong><div style="margin-top:6px">${s.desc}</div>`;
+    suggestionsDiv.appendChild(el);
+  });
+  suggestArea.style.display='block';
+};
+
+/* Place suggestion markers on map (approx around user or near coordinates) */
+applyMarkersBtn.onclick = () => {
+  suggestionMarkers.forEach(m => map.removeLayer(m)); suggestionMarkers=[];
+  const center = userMarker ? userMarker.getLatLng() : map.getCenter();
+  // simple spread of markers around center
+  const offsetPairs = [[0.002,0.002],[0.002,-0.002],[-0.002,0.002],[-0.002,-0.002]];
+  Array.from(document.querySelectorAll('#suggestions .suggestion')).forEach((el,i) => {
+    const title = el.querySelector('strong').innerText;
+    const desc = el.querySelector('div').innerText;
+    const lat = center.lat + (offsetPairs[i % offsetPairs.length][0] || 0.001);
+    const lon = center.lng + (offsetPairs[i % offsetPairs.length][1] || 0.001);
+    const m = L.marker([lat,lon]).addTo(map).bindPopup(`<b>${title}</b><br>${desc}`);
+    suggestionMarkers.push(m);
+  });
+  map.flyTo(center, 14);
+};
+
+/* End of script */
+</script>
+</body>
+</html>
+

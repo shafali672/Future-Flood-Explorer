@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Future Solutions - Page 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:'Arial',sans-serif;
+    background: linear-gradient(to bottom,#0f2027,#203a43,#2c5364);
+    color:#fff;
+    overflow-x:hidden;
+  }
+  header{
+    text-align:center;
+    padding:100px 20px 80px 20px;
+    position:relative;
+  }
+  header h1{
+    font-family:'Orbitron',sans-serif;
+    font-size:3.5rem;
+    background: linear-gradient(90deg,#00ffe7,#ff00e7);
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    margin-bottom:30px;
+  }
+  /* Rotating 3D placeholder behind heading */
+  .model-container{
+    position:absolute;
+    top:0;
+    left:50%;
+    transform:translateX(-50%);
+    width:350px;
+    height:350px;
+    z-index:-1;
+    animation:rotateModel 20s linear infinite;
+    border-radius:50%;
+    background: conic-gradient(from 0deg,#00ffe7,#ff00e7,#00ffe7);
+  }
+  @keyframes rotateModel{
+    0%{transform:translateX(-50%) rotateY(0deg);}
+    100%{transform:translateX(-50%) rotateY(360deg);}
+  }
+
+  section{
+    padding:60px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:40px;
+    max-width:900px;
+    margin:0 auto;
+  }
+
+  section h2{
+    font-family:'Orbitron',sans-serif;
+    font-size:2rem;
+    color:#00ffe7;
+    margin-bottom:15px;
+  }
+  section p{
+    font-size:1.1rem;
+    line-height:1.6;
+    color:#e0e0e0;
+  }
+
+  .btn{
+    display:inline-block;
+    margin-top:40px;
+    padding:18px 40px;
+    font-size:1.2rem;
+    color:#fff;
+    text-decoration:none;
+    border-radius:30px;
+    background:linear-gradient(90deg,#ff00e7,#00ffe7);
+    transition:0.3s;
+  }
+  .btn:hover{
+    background:linear-gradient(90deg,#00ffe7,#ff00e7);
+    color:#000;
+  }
+
+  footer{
+    text-align:center;
+    padding:40px 20px;
+    font-size:1rem;
+    color:#aaa;
+    background: rgba(0,0,0,0.2);
+  }
+
+  @media(max-width:768px){
+    header h1{font-size:2rem;}
+    section h2{font-size:1.5rem;}
+    section p{font-size:1rem;}
+    .model-container{width:250px;height:250px;}
+    .btn{font-size:1rem;padding:15px 30px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Future Solutions 🌍🌊🌉</h1>
+  <div class="model-container"></div>
+</header>
+
+<section>
+  <h2>Flood Control Innovations 🌊</h2>
+  <p>Advanced AI sensors and smart dams detect rising water levels before they become dangerous. Floating barriers adjust automatically, ensuring cities are protected from floods. This proactive technology saves lives, reduces damage, and maintains urban safety.</p>
+</section>
+
+<section>
+  <h2>Medical Tech of the Future 🏥</h2>
+  <p>Hard light technology and photon-based tools allow doctors to perform precise surgeries with minimal damage. Everyday diagnostics become faster and more accurate, ensuring better health outcomes for everyone. Hospitals can predict critical cases with AI analytics.</p>
+</section>
+
+<section>
+  <h2>Global Tech Solutions 🌍</h2>
+  <p>Smart bridges, climate-controlled buildings, and AI-managed urban infrastructure ensure sustainable and safe living. Energy-efficient systems reduce environmental impact, while cities can respond instantly to natural disasters using predictive technology.</p>
+</section>
+
+<section style="text-align:center;">
+  <a href="maps.html" class="btn">Explore Maps 🌐</a>
+</section>
+
+<footer>
+  &copy; 2025 FutureTech Innovations. All rights reserved.
+</footer>
+
+</body>
+</html>
